@@ -124,7 +124,9 @@ export function linksForRack(rack: RackDef): Link[] {
 }
 
 /** NVLink: each compute tray's GPUs reach the switch trays over the backplane; NVOS reports how many links are up. */
-export const NVLINKS_PER_TRAY = 72; // 4 GPUs x 18 links (Blackwell); used for Vera Rubin too, as an illustration
+/** NVLink ports per compute tray: the rack's switch tray ports (9 trays x ASICs x 72) shared by the 18 compute trays.
+ *  Blackwell: 9 x 2 x 72 / 18 = 72 (4 GPUs x 18 links). Vera Rubin: 9 x 4 x 72 / 18 = 144. */
+export const nvlinksPerTray = (gen: string) => (gen === "VR" ? 144 : 72);
 
 export function allLinks(): Link[] {
   return racks().flatMap(linksForRack);

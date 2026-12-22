@@ -6,7 +6,7 @@
 import { assetsForRack, serialFor, type Asset } from "./assets";
 import { faultsForRack, RESOLUTIONS, type Fault, type FaultType } from "./faults";
 import { rackByKey, type RackDef } from "./fleet";
-import { linksForRack, NVLINKS_PER_TRAY, type Link } from "./topology";
+import { linksForRack, nvlinksPerTray, type Link } from "./topology";
 
 export type Category = "inventory" | "cabling" | "power" | "label";
 export type Severity = "critical" | "major" | "minor" | "info";
@@ -236,7 +236,7 @@ export function rackState(rackKey: string, resolutions: Resolution[], scanned: S
 
   const nvlink = assets
     .filter((a) => a.device_kind === "compute_tray" && rack.spec.nvl)
-    .map((a) => ({ tray: a.id, expected: NVLINKS_PER_TRAY, up: NVLINKS_PER_TRAY - (nvDown.get(a.id) ?? 0) }));
+    .map((a) => ({ tray: a.id, expected: nvlinksPerTray(rack.gen), up: nvlinksPerTray(rack.gen) - (nvDown.get(a.id) ?? 0) }));
 
   const findings = reconcile(rack, assets, links, dcim, dcimLinks, observed, observedLinks, extraNeighbors, nvlink, faults, resOf, labelPendingIds, truthFirmware);
   const coverage = coverageOf(assets, links, dcim, dcimLinks, observed, observedLinks, nvlink);

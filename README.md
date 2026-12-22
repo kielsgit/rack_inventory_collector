@@ -26,6 +26,16 @@ Nine clusters at three sites, deployed over the last 2.5 years, 35 racks and 16,
 | | MAD01-C2 | GB300 NVL72 | DGX | 3 | 2026-05-22 |
 | | MAD01-C3 | Vera Rubin NVL72 | DGX | 2 | 2026-12-11 |
 
+Tray contents, port roles and names, network names and power shelves follow NVIDIA's DGX user guides ([GB200/GB300](https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html), [Vera Rubin](https://docs.nvidia.com/dgx/dgxvr-user-guide/hardware.html), [H100/H200](https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html)):
+
+- **HGX H100/H200**: 8U servers with 8 GPUs, 2 Xeon 8480C, 32 DIMMs and 4 NVSwitch; compute ports OSFP1P1 to OSFP4P2 (4 twin-port OSFP cages for 8 single-port ConnectX-7); storage on the 400GbE cards in slots 1 and 2, in-band on the dual-port 100GbE card in slot 3; 8 U.2 and 2 M.2 drives; 6 x 3.3 kW PSUs.
+- **GB200 NVL72**: per tray, 4 single-port 400G ConnectX-7 OSFP (Left/Right OSFP P3/P4) on computenet; 2 BlueField-3, left port on storagenet and right port on dgxnet; the tray BMC and 2 BlueField-3 BMC ports on ipminet; 4 x 3.84 TB E1.S and a 1.92 TB M.2. 9 NVLink switch trays with 2 NVSwitch, and 8 power shelves of 6 x 5.5 kW.
+- **GB300 NVL72**: 4 single-port 800G ConnectX-8 OSFP and 1 BlueField-3 per tray.
+- **Vera Rubin NVL72**: per tray, the 8 ConnectX-9 interfaces C1_1 to C7_2 (two I/O cards) on computenet; 1 BlueField-4, left port on dgxnet and right port on storagenet; 4 E1.S cache and 1 E1.S boot drive. 9 NVLink 6 switch trays with 4 NVSwitch, so 144 NVLink ports per compute tray. 4 power shelves, 3U each, with 6 x 18.3 kW PSUs and two 100 A whips.
+- The host interface names in the raw `ethtool -m` output (such as `ibp3s0` on GB200 and `enP1p3s0f0np0` on Vera Rubin) and the Redfish resource IDs (`Chassis_0`, `BMC_0`, `HGX_BMC_0`, FirmwareInventory) are the guides'.
+
+The guides do not give U positions, the ToR model, part numbers, optics, firmware strings, ConnectX-9 speed, or SOCAMM and cable cartridge counts; those are illustrative, and each rack says which of its details are.
+
 Each rack is laid out U by U: HGX racks with four 8U servers, a ToR and two PDUs; NVL72 racks with compute trays, NVLink switch trays, power shelves, two ToRs, and the rear cable cartridges, manifold, bus bar and leak sensor. Every device has its parts (GPUs, CPUs, DIMMs or SOCAMM, NICs, DPUs, drives, PSUs, NVSwitch ASICs) and an optic in every port that takes one, each with a serial, an asset tag where it has one, a PO and line, and a shipment.
 
 ## How a rack is collected

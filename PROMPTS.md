@@ -25,3 +25,32 @@ the racks are at **the same three sites, a few Vera Rubin racks each**; and Work
 Choices made without being asked, all easy to change: the deployment dates are kept per cluster, but rack flow compare's planned-vs-actual slip charts were left out, since this project is about what is in the racks, not when they arrived; which cluster went where and who built it (`src/fleet.ts`); eight power shelves on GB200 and GB300, as in OEM 8-shelf builds; and illustrative counts and part numbers where NVIDIA has not published them for Vera Rubin (`ILLUSTRATIVE` in `src/catalog.ts`, shown in the UI).
 
 26 unit and API tests, a type check, and a headless browser run at desktop and phone widths (every tab, raw output for every method, a field fix confirmed by a collection, a DCIM update, a work order, label scans in the rack, from another rack, unknown, and a replaced part's label, the findings filters, five chat questions, all 14 tour steps, and no console errors) passed with the Worker and its Durable Object running locally. Workers AI could not be called from the build sandbox, so its wording needs a live check after deploy.
+
+## 2. NVIDIA's DGX user guides
+
+> Here is additional documentation for GPU rack elevations needed for real-world examples to help build the rack elevations for this project.
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/networking.html
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/storage.html
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/software.html
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/safety.html
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/control-config.html
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/compute-tray-redfish-commands.html
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/rack-reboot-sequence.html
+> https://docs.nvidia.com/dgx/dgxgb200-user-guide/health-check.html
+> https://docs.nvidia.com/dgx-systems/
+> https://docs.nvidia.com/dgx-platform/index.html
+
+**Result:** The pages were read, along with the DGX Vera Rubin and DGX H100/H200 guides that the DGX systems index links to, and the rack elevations were brought in line with them:
+
+- H100/H200 compute ports are now OSFP1P1 to OSFP4P2, storage is on the slot 1 and 2 cards, in-band is on the 100GbE card in slot 3, and each server lists its 4 NVSwitch chips.
+- GB200 ports use the guide's names (Left/Right OSFP P3/P4, Left/Right BF3 P1/P2) and interface names; each BlueField-3's left port is on storagenet and its right port on dgxnet.
+- GB300's BlueField-3 ports were the wrong way round and are fixed.
+- Vera Rubin trays now have the 8 ConnectX-9 interfaces the guide lists (C1_1 to C7_2, with interface names) instead of 4 ports, and the BlueField-4's left port is on dgxnet (it was on storage). With 4 NVSwitch chips per switch tray, a tray has 144 NVLink ports, not 72.
+- Networks are labeled with the guides' names (computenet, storagenet, dgxnet, ipminet).
+- Raw output uses the guide's interface names for `ethtool -m`, its Redfish resource IDs and FirmwareInventory URI, and the NMX apps from `nv show cluster apps running`.
+- Each rack's note on what is illustrative now says what follows the guides and what does not. The seeded faults were moved to the new port names.
+
+The guides give no U positions, ToR model, part numbers, optic types, ConnectX-9 speed, or SOCAMM and cable cartridge counts, so those stay illustrative. The software, safety, control, reboot and health-check pages had nothing that changes the elevations.
+
+27 unit and API tests (one new, checking the port roles, shelf counts and H100 port names against the guides) and the full headless browser run passed.

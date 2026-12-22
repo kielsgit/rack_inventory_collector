@@ -2,16 +2,23 @@
 // Counts that are published are used as given; the rest (part numbers, exact U positions, firmware strings, the
 // count of NVLink cable cartridges and SOCAMM modules on Vera Rubin) are illustrative, and the UI says so.
 //
-// Sources, per generation (see README):
-// - DGX H100/H200: 8 GPUs, 4 OSFP ports serving 8 single-port ConnectX-7, 2 dual-port QSFP112 cards for storage and
-//   in-band, 32 DIMMs, 1 GbE BMC port, 6 power supplies.
-// - GB200 NVL72: 18 compute trays (2 Grace, 4 Blackwell; 4 single-port ConnectX-7 OSFP, 2 BlueField-3 dual-port QSFP,
-//   BMC and 2 DPU RJ45, 4 E1.S + 1 M.2), 9 NVLink switch trays (2 NVSwitch chips), 2 ToR management switches,
-//   power shelves of 6 x 5.5 kW (33 kW) fed by one whip each, a bus bar, 4 cable cartridges, liquid manifolds.
-// - GB300 NVL72: as GB200, with 4 ConnectX-8 800G OSFP on two mezzanine boards and 1 BlueField-3 B3240 per tray.
-// - Vera Rubin NVL72: 18 trays (2 Vera, 4 Rubin; 2 ConnectX-9 cards with OSFP ports, 1 BlueField-4 with 2 QSFP and
-//   an RJ45, 4 E1.S cache + 1 E1.S boot), 9 switch trays (4 NVSwitch chips), 2 ToR switches, 4 power shelves of
-//   6 x 18.3 kW PSUs (3U each) fed by two whips each.
+// Sources, per generation (NVIDIA DGX user guides, docs.nvidia.com/dgx; see README):
+// - DGX H100/H200 (dgxh100-user-guide): 8U, 8 GPUs, 2 Xeon 8480C, 32 DIMMs (2 TB), 4 NVSwitch, compute ports
+//   OSFP1P1..OSFP4P2 (4 twin-port OSFP cages for 8 single-port ConnectX-7, 400G InfiniBand), 2 dual-port ConnectX-7
+//   400GbE cards (slots 1 and 2) and dual-port 100GbE in slot 3, 8 x 3.84 TB U.2 (RAID 0), 2 x 1.92 TB M.2 (RAID 1),
+//   1 GbE BMC, 6 x 3.3 kW PSUs (4+2), 10.2 kW max.
+// - DGX GB200 NVL72 (dgxgb200-user-guide): 18 compute trays (2 Grace, 4 Blackwell; 4 single-port 400G ConnectX-7 OSFP
+//   on computenet, 2 dual-port BlueField-3 with the left port on storagenet and the right on dgxnet, BMC RJ45 and
+//   2 BlueField-3 BMC RJ45 on ipminet, 4 x 3.84 TB E1.S in RAID 0, 1 x 1.92 TB M.2 boot), 9 NVLink switch trays
+//   (2 NVSwitch, 72 NVLink ports each; BMC and 2 management RJ45 on ipminet), 2 ToR management switches, 8 power
+//   shelves of 6 x 5.5 kW (33 kW each, N+N), about 120 kW per rack. Interface names are the guide's.
+// - DGX GB300 NVL72: as GB200, with 4 single-port 800G ConnectX-8 OSFP and 1 BlueField-3 (right bay) per tray.
+// - DGX Vera Rubin NVL72 (dgxvr-user-guide): 18 trays (2 Vera, 4 Rubin; 2 ConnectX-9 I/O cards whose 8 interfaces
+//   C1_1..C7_2 are on computenet, 1 BlueField-4 with the left port on dgxnet, the right on storagenet and an RJ45 on
+//   ipminet, BMC RJ45, 4 E1.S cache + 1 E1.S boot), 9 NVLink 6 switch trays (4 NVSwitch, 72 ports each), 2 ToR
+//   switches, 4 power shelves (3U, 110 kW, 6 x 18.3 kW PSUs, two 100 A whips at 415-480 V AC, 54 V DC bus bar).
+// Not published, so illustrative: U positions, ToR model, part numbers, firmware strings, optic types, ConnectX-9
+// port speed, SOCAMM and cable cartridge counts, and the rack's total load on Vera Rubin.
 
 export type Gen = "H100" | "H200" | "GB200" | "GB300" | "VR";
 export type Builder = "DGX" | "OEM-A" | "OEM-B";
@@ -26,7 +33,9 @@ export type Net = "compute" | "storage" | "inband" | "oob" | "nvmgmt" | "uplink"
 export interface PartSpec { category: string; count: number; part: string }
 
 export interface PortSpec {
-  id: string; // unique within the device, e.g. "CX7-3", "BF3-1 P1", "BMC", "PSU2"
+  id: string; // unique within the device, e.g. "OSFP2P1", "Left BF3 P1", "C3_1", "BMC", "PSU2"
+  /** Linux interface name on the host, where the DGX guide gives one. */
+  ifname?: string;
   net: Net;
   connector: "OSFP" | "QSFP112" | "RJ45" | "C20" | "IEC 60309";
   /** Part number of the optic in this port, if it takes one. One optic per port. */
@@ -90,21 +99,25 @@ function hgxServer(n: number, u: number, gpuPart: string): DeviceSpec {
     key: `SRV${n}`, u, h: 8, name: `8-GPU server ${n}`, kind: "server", model: "DGX-8GPU-8U", capture: "redfish", po_class: "compute",
     parts: [
       { category: "GPU", count: 8, part: gpuPart },
-      { category: "CPU", count: 2, part: "XEON-56C" },
+      { category: "CPU", count: 2, part: "XEON-8480C" },
       { category: "DIMM", count: 32, part: "DDR5-64G" },
       { category: "NIC", count: 8, part: "CX7-1P-400G" },
-      { category: "NIC", count: 2, part: "CX7-2P-QSFP112" },
+      { category: "NIC", count: 2, part: "CX7-2P-400GbE" },
+      { category: "NIC", count: 1, part: "CX7-2P-100GbE" },
+      { category: "NVSwitch", count: 4, part: "NVSWITCH-4" },
       { category: "NVMe", count: 8, part: "U2-3.84T" },
       { category: "Boot drive", count: 2, part: "M2-1.92T" },
       { category: "PSU", count: 6, part: "PSU-3.3K" },
     ],
     ports: [
-      // 4 twin-port OSFP cages carry the 8 single-port ConnectX-7 links; the fabric sees 8 links.
-      ...range(8).map((i) => ({ id: `CX7-${i}`, net: "compute" as Net, connector: "OSFP" as const, gbps: 400, optic: i % 2 === 1 ? "OSFP-2x400G-SR8" : undefined })),
-      { id: "S1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
-      { id: "S2", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
-      { id: "M1", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
-      { id: "M2", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+      // 4 twin-port OSFP cages (OSFP1..OSFP4) carry the 8 single-port ConnectX-7 links; one twin-port optic per cage.
+      ...range(8).map((i) => ({ id: `OSFP${Math.ceil(i / 2)}P${((i - 1) % 2) + 1}`, net: "compute" as Net, connector: "OSFP" as const, gbps: 400, optic: i % 2 === 1 ? "OSFP-2x400G-SR8" : undefined })),
+      // Storage on port 1 of the two 400GbE cards; in-band management on the dual-port 100GbE card in slot 3.
+      // Port 2 of slots 1 and 2 is left uncabled in this model.
+      { id: "Slot1 P1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+      { id: "Slot2 P1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+      { id: "Slot3 P1", net: "inband", connector: "QSFP112", optic: "QSFP28-100G-SR4", gbps: 100 },
+      { id: "Slot3 P2", net: "inband", connector: "QSFP112", optic: "QSFP28-100G-SR4", gbps: 100 },
       { id: "BMC", net: "oob", connector: "RJ45" },
       ...range(6).map((i) => ({ id: `PSU${i}`, net: "power" as Net, connector: "C20" as const })),
     ],
@@ -146,14 +159,19 @@ const GB200_TRAY: TrayDef = {
     { category: "Boot drive", count: 1, part: "M2-1.92T" },
   ],
   ports: [
-    ...range(4).map((i) => ({ id: `CX7-${i}`, net: "compute" as Net, connector: "OSFP" as const, optic: "OSFP-400G-SR4", gbps: 400 })),
-    { id: "BF3-1 P1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
-    { id: "BF3-1 P2", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
-    { id: "BF3-2 P1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
-    { id: "BF3-2 P2", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    // Single-port ConnectX-7 OSFP in the left and right bays, with the guide's interface names.
+    { id: "Left OSFP P3", ifname: "ibp3s0", net: "compute", connector: "OSFP", optic: "OSFP-400G-SR4", gbps: 400 },
+    { id: "Left OSFP P4", ifname: "ibp2p3s0", net: "compute", connector: "OSFP", optic: "OSFP-400G-SR4", gbps: 400 },
+    { id: "Right OSFP P3", ifname: "ibp16p3s0", net: "compute", connector: "OSFP", optic: "OSFP-400G-SR4", gbps: 400 },
+    { id: "Right OSFP P4", ifname: "ibp11p3s0", net: "compute", connector: "OSFP", optic: "OSFP-400G-SR4", gbps: 400 },
+    // BlueField-3: left port on storagenet, right port on dgxnet (in-band).
+    { id: "Left BF3 P1", ifname: "enP6p3s0f0np0", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "Left BF3 P2", ifname: "enP6p3s0f1np1", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "Right BF3 P1", ifname: "enP22p3s0f0np0", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "Right BF3 P2", ifname: "enP22p3s0f1np1", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
     { id: "BMC", net: "oob", connector: "RJ45" },
-    { id: "BF3-1 BMC", net: "oob", connector: "RJ45" },
-    { id: "BF3-2 BMC", net: "oob", connector: "RJ45" },
+    { id: "Left BF3 BMC", net: "oob", connector: "RJ45" },
+    { id: "Right BF3 BMC", net: "oob", connector: "RJ45" },
   ],
 };
 
@@ -169,12 +187,18 @@ const GB300_TRAY: TrayDef = {
   ],
   ports: [
     ...range(4).map((i) => ({ id: `CX8-${i}`, net: "compute" as Net, connector: "OSFP" as const, optic: "OSFP-800G-2xDR4", gbps: 800 })),
-    { id: "BF3 P1", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
-    { id: "BF3 P2", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    // One BlueField-3, in the right bay: left port on storagenet, right port on dgxnet.
+    { id: "BF3 P1", ifname: "enP22p3s0f0np0", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BF3 P2", ifname: "enP22p3s0f1np1", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
     { id: "BMC", net: "oob", connector: "RJ45" },
     { id: "BF3 BMC", net: "oob", connector: "RJ45" },
   ],
 };
+
+const VR_CX9: [string, string][] = [
+  ["C1_1", "enP1p3s0f0np0"], ["C1_2", "enP3p1s0f0np0"], ["C3_1", "enP4p3s0f0np0"], ["C3_2", "enP6p1s0f0np0"],
+  ["C5_1", "enP12p3s0f0np0"], ["C5_2", "enP14p1s0f0np0"], ["C7_1", "enP9p3s0f0np0"], ["C7_2", "enP11p1s0f0np0"],
+];
 
 const VR_TRAY: TrayDef = {
   model: "VR200-CT-1U",
@@ -182,15 +206,17 @@ const VR_TRAY: TrayDef = {
     { category: "CPU", count: 2, part: "VERA-88C" },
     { category: "GPU", count: 4, part: "RUBIN-288G" },
     { category: "SOCAMM", count: 8, part: "SOCAMM-LPDDR5X" },
-    { category: "NIC", count: 2, part: "CX9-2P-OSFP" },
+    { category: "NIC", count: 2, part: "CX9-IO-CARD" },
     { category: "DPU", count: 1, part: "BF4-2P-QSFP" },
     { category: "NVMe", count: 4, part: "E1S-7.68T" },
     { category: "Boot drive", count: 1, part: "E1S-1.92T" },
   ],
   ports: [
-    ...range(4).map((i) => ({ id: `CX9-${Math.ceil(i / 2)} P${((i - 1) % 2) + 1}`, net: "compute" as Net, connector: "OSFP" as const, optic: "OSFP-1.6T-DR8", gbps: 1600 })),
-    { id: "BF4 P1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
-    { id: "BF4 P2", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    // The 8 ConnectX-9 interfaces the guide lists, two per GPU, with its interface names. Speed and optic are illustrative.
+    ...VR_CX9.map(([id, ifname]) => ({ id, ifname, net: "compute" as Net, connector: "OSFP" as const, optic: "OSFP-800G-DR4", gbps: 800 })),
+    // BlueField-4: left port on dgxnet (in-band), right port on storagenet.
+    { id: "BF4 P1", ifname: "enP13p65s0f0np0", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BF4 P2", ifname: "enP5p65s0f0np0", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
     { id: "BMC", net: "oob", connector: "RJ45" },
     { id: "BF4 BMC", net: "oob", connector: "RJ45" },
   ],
@@ -280,9 +306,9 @@ export const GENS: Record<Gen, GenSpec> = { H100: hgx("H100"), H200: hgx("H200")
 
 /** Which generations' counts or parts NVIDIA does not publish, so the UI can say what is illustrative. */
 export const ILLUSTRATIVE: Record<Gen, string> = {
-  H100: "Part numbers, U positions and firmware strings are illustrative.",
-  H200: "Part numbers, U positions and firmware strings are illustrative.",
-  GB200: "Eight power shelves as in OEM 8-shelf builds; part numbers, U positions and firmware strings are illustrative.",
-  GB300: "Eight power shelves as in OEM 8-shelf builds; part numbers, U positions and firmware strings are illustrative.",
-  VR: "Cable cartridge and SOCAMM counts, ConnectX-9 port layout, part numbers, U positions and firmware strings are illustrative.",
+  H100: "Counts, port names and PSUs follow the DGX H100/H200 user guide. U positions, the ToR and PDUs, part numbers, optics and firmware strings are illustrative.",
+  H200: "Counts, port names and PSUs follow the DGX H100/H200 user guide. U positions, the ToR and PDUs, part numbers, optics and firmware strings are illustrative.",
+  GB200: "Tray contents, port roles, interface names and the eight power shelves follow the DGX GB200 user guide. U positions, ToR model, part numbers, optics, firmware strings and the cable cartridge count are illustrative.",
+  GB300: "Tray contents and port roles follow the DGX GB200/GB300 user guide. U positions, ToR model, part numbers, optics, firmware strings and the cable cartridge count are illustrative.",
+  VR: "Tray contents, the 8 ConnectX-9 interfaces, port roles, interface names and the four 3U power shelves follow the DGX VR user guide. U positions, ConnectX-9 speed, optics, SOCAMM and cable cartridge counts, part numbers, firmware strings and the rack load are illustrative.",
 };

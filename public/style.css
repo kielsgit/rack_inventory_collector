@@ -359,3 +359,4 @@ tr.bad-row td { background: #fffbfa; }
 #view-racks .racks-layout { grid-template-columns: minmax(220px, 290px) 1fr; }
 #view-racks .wall { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 @media (max-width: 1000px) { #view-racks .racks-layout { grid-template-columns: 1fr; } }
+.side table.links td, .side table.links th { white-space: normal; overflow-wrap: anywhere; }

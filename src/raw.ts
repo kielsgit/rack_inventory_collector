@@ -23,28 +23,39 @@ export function rawOutput(state: RackState, method: Method, deviceKey?: string):
   const obs = (id: string) => state.observed.get(id)!;
   const at = new Date(state.collected_at).toISOString().replace(".000", "");
   const head = `# ${rack.key} · ${method} · collected ${at}\n`;
+  const portOf = (dev: Asset, portId: string) => rack.spec.devices.find((x) => x.key === dev.device_key)?.ports.find((p) => p.id === portId);
+  /** The host interface name the DGX guide gives for the port, else one made from the port name. */
+  const ifOf = (dev: Asset, portId: string) => portOf(dev, portId)?.ifname ?? portId.replace(/\s/g, "").toLowerCase();
 
   if (method === "redfish") {
     const docs = devices.filter((d) => d.capture === "redfish").slice(0, deviceKey ? 1 : 3).map((d) => {
       const o = obs(d.id);
-      if (!o.reachable) return `GET https://${d.device_key!.toLowerCase()}-bmc.${rack.key.toLowerCase()}/redfish/v1/Chassis/${d.device_key}\n  -> connect timeout after 10 s (no response)`;
+      const host = `https://${d.device_key!.toLowerCase()}-bmc.${rack.key.toLowerCase()}`;
+      if (!o.reachable) return `GET ${host}/redfish/v1/Chassis/Chassis_0\n  -> connect timeout after 10 s (no response)`;
       const parts = assets.filter((x) => x.parent === d.id && x.category !== "Transceiver");
       const doc = {
-        "@odata.id": `/redfish/v1/Chassis/${d.device_key}`,
+        "@odata.id": "/redfish/v1/Chassis/Chassis_0",
+        Id: "Chassis_0",
         Model: d.model, SerialNumber: o.serial, PartNumber: d.model,
         Location: { PartLocation: { LocationType: "Slot", LocationOrdinalValue: d.u, ServiceLabel: `U${d.u}` } },
         Assembly: {
-          "@odata.id": `/redfish/v1/Chassis/${d.device_key}/Assembly`,
+          "@odata.id": "/redfish/v1/Chassis/Chassis_0/Assembly",
           Assemblies: parts.map((x) => {
             const ox = obs(x.id);
             return ox.present ? { Name: x.name, Model: x.model, SerialNumber: ox.serial } : { Name: x.name, Status: { State: "Absent" } };
           }),
         },
-        FirmwareInventory: { BMC: o.firmware },
       };
-      return `GET /redfish/v1/Chassis/${d.device_key}?$expand=.($levels=2)\n${JSON.stringify(doc, null, 2)}`;
+      const fw = {
+        Members: [
+          { Id: "BMC_0", Version: o.firmware },
+          ...(d.device_kind === "compute_tray" ? [{ Id: "HGX_BMC_0", Version: o.firmware }] : []),
+        ],
+      };
+      return `GET ${host}/redfish/v1/Chassis/Chassis_0?$expand=.($levels=2)\n${JSON.stringify(doc, null, 2)}\n\n` +
+        `GET ${host}/redfish/v1/UpdateService/FirmwareInventory?expand=.($levels=1)   (abridged)\n${JSON.stringify(fw, null, 2)}`;
     });
-    return head + (docs.length ? docs.join("\n\n") + (deviceKey || devices.filter((d) => d.capture === "redfish").length <= 3 ? "" : `\n\n… ${devices.filter((d) => d.capture === "redfish").length - 3} more devices; pick a device to see its document`) : "No Redfish devices here.");
+    return head + "Resource IDs (Chassis_0, BMC_0, HGX_BMC_0) as in the DGX GB200 guide's Redfish commands; response fields are illustrative.\n\n" + (docs.length ? docs.join("\n\n") + (deviceKey || devices.filter((d) => d.capture === "redfish").length <= 3 ? "" : `\n\n… ${devices.filter((d) => d.capture === "redfish").length - 3} more devices; pick a device to see its document`) : "No Redfish devices here.");
   }
 
   if (method === "nvos") {
@@ -69,6 +80,9 @@ export function rawOutput(state: RackState, method: Method, deviceKey?: string):
       out.push(`admin@st01:~$ nv show platform chassis-location   (per compute tray, from each tray's BMC)\n` + col([
         ["Tray", "tray-index", "slot-number (U)", "chassis-sn"],
         ...assets.filter((a) => a.device_kind === "compute_tray").map((a) => [a.device_key!, String(Number(a.device_key!.slice(2))), String(a.u), obs(a.id).serial ?? "N/A"]),
+      ]));
+      out.push(`admin@st01:~$ nv show cluster apps running\n` + col([
+        ["Name", "Status"], ["nmx-controller", "ok"], ["nmx-telemetry", "ok"], ["fabric-manager", "ok"], ["nvlink-subnet-manager", "ok"],
       ]));
       out.push(`NVLink port state per compute tray (NVOS)\n` + col([["Tray", "Links up", "Expected"], ...state.nvlink.map((n) => [byId.get(n.tray)!.device_key!, String(n.up), String(n.expected)])]));
     }
@@ -104,9 +118,9 @@ export function rawOutput(state: RackState, method: Method, deviceKey?: string):
       const o = obs(x.id);
       const dev = byId.get(x.parent!)!;
       if (!o.reachable) return `${dev.device_key} ${x.port}: host unreachable`;
-      if (!o.present) return `$ ethtool -m ${x.port!.replace(/\s/g, "").toLowerCase()}   (${dev.device_key})\nCannot get module EEPROM information: No such device or address`;
-      return `$ ethtool -m ${x.port!.replace(/\s/g, "").toLowerCase()}   (${dev.device_key})\n` + col([
-        ["Identifier", ":", x.port!.startsWith("BF") || x.port!.startsWith("S") || x.port!.startsWith("M") ? "0x18 (QSFP112)" : "0x19 (OSFP)"],
+      if (!o.present) return `$ ethtool -m ${ifOf(dev, x.port!)}   (${dev.device_key} ${x.port})\nCannot get module EEPROM information: No such device or address`;
+      return `$ ethtool -m ${ifOf(dev, x.port!)}   (${dev.device_key} ${x.port})\n` + col([
+        ["Identifier", ":", portOf(dev, x.port!)?.connector === "OSFP" ? "0x19 (OSFP)" : "0x18 (QSFP112)"],
         ["Vendor name", ":", "NVIDIA"], ["Vendor PN", ":", x.model], ["Vendor SN", ":", o.serial ?? ""],
       ]);
     });

@@ -46,8 +46,20 @@ describe("the mock fleet", () => {
     const n = (cat: string) => ct.filter((a) => a.category === cat).length;
     expect(n("CPU")).toBe(2);
     expect(n("GPU")).toBe(4);
-    expect(n("Transceiver")).toBe(6); // 4 CX9 ports and 2 BF4 ports
-    expect(ct.find((a) => a.category === "Transceiver")!.port).toMatch(/^CX9-1 P1$/);
+    expect(n("Transceiver")).toBe(10); // 8 ConnectX-9 interfaces and 2 BlueField-4 ports
+    expect(ct.find((a) => a.category === "Transceiver")!.port).toBe("C1_1");
+  });
+
+  it("follows the DGX guides' port roles", () => {
+    const net = (gen: keyof typeof GENS, key: string, port: string) => GENS[gen].devices.find((d) => d.key === key)!.ports.find((p) => p.id === port)!.net;
+    expect(net("GB200", "CT01", "Left BF3 P1")).toBe("storage");
+    expect(net("GB200", "CT01", "Left BF3 P2")).toBe("inband");
+    expect(net("GB300", "CT01", "BF3 P1")).toBe("storage");
+    expect(net("VR", "CT01", "BF4 P1")).toBe("inband");
+    expect(net("VR", "CT01", "BF4 P2")).toBe("storage");
+    expect(GENS.VR.devices.filter((d) => d.kind === "power_shelf").map((d) => d.h)).toEqual([3, 3, 3, 3]);
+    expect(GENS.GB200.devices.filter((d) => d.kind === "power_shelf")).toHaveLength(8);
+    expect(GENS.H100.devices.find((d) => d.key === "SRV1")!.ports.filter((p) => p.net === "compute").map((p) => p.id)).toEqual(["OSFP1P1", "OSFP1P2", "OSFP2P1", "OSFP2P2", "OSFP3P1", "OSFP3P2", "OSFP4P1", "OSFP4P2"]);
   });
 
   it("cables every port to a far end, and the compute fabric rail-optimized", () => {
@@ -138,7 +150,10 @@ describe("raw collector output", () => {
     expect(rawOutput(fresh("NAR01-C3-R03"), "nvos")).toMatch(/cable-cartridge/);
     expect(rawOutput(fresh("NAR01-C3-R01"), "power")).toMatch(/NAR01 RPP-3A/);
     const doc = rawOutput(fresh("NAR01-C3-R01"), "redfish", "CT01");
-    expect(JSON.parse(doc.slice(doc.indexOf("{"))).Assembly.Assemblies.length).toBeGreaterThan(5);
+    expect(JSON.parse(doc.slice(doc.indexOf("{"), doc.lastIndexOf("\n\nGET"))).Assembly.Assemblies.length).toBeGreaterThan(5);
+    expect(doc).toMatch(/FirmwareInventory/);
+    expect(rawOutput(fresh("NAR01-C3-R01"), "host", "CT01")).toMatch(/ethtool -m enP1p3s0f0np0/);
+    expect(rawOutput(fresh("NAR01-C2-R01"), "host", "CT01")).toMatch(/ethtool -m ibp3s0/);
   });
 });
 

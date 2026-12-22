@@ -28,7 +28,7 @@ const A = (rack: string, dev: string, part?: string) => (part ? `${rack}/${dev}/
 export const FAULTS: Fault[] = [
   // Narvik, Vera Rubin (newest DGX racks, still settling in)
   F("NAR01-C3-R01", "tray_swap", ["CT04", "CT05"]),
-  F("NAR01-C3-R01", "cable_swap", [L("NAR01-C3-R01", "CT02", "CX9-1 P1"), L("NAR01-C3-R01", "CT03", "CX9-1 P1")]),
+  F("NAR01-C3-R01", "cable_swap", [L("NAR01-C3-R01", "CT02", "C1_1"), L("NAR01-C3-R01", "CT03", "C1_1")]),
   F("NAR01-C3-R01", "whip_wrong_circuit", [L("NAR01-C3-R01", "PS2", "AC IN 2")], { circuit: "NAR01 RPP-3A", breaker: "CB-31" }),
   F("NAR01-C3-R02", "part_missing", [A("NAR01-C3-R02", "CT11", "OPT-BF4_P2")]),
   F("NAR01-C3-R02", "link_down", [L("NAR01-C3-R02", "CT11", "BF4 P2")]),
@@ -39,8 +39,8 @@ export const FAULTS: Fault[] = [
   F("NAR01-C1-R03", "part_replaced", [A("NAR01-C1-R03", "SRV2", "GPU-5")]),
   F("NAR01-C1-R03", "psu_unplugged", [L("NAR01-C1-R03", "SRV1", "PSU4")]),
   F("NAR01-C1-R06", "part_missing", [A("NAR01-C1-R06", "SRV3", "NVMe-7")]),
-  F("NAR01-C2-R02", "wrong_switch", [L("NAR01-C2-R02", "CT06", "BF3-1 P1")], { node: "NAR01-C2-STOR-B", port: "p24" }),
-  F("NAR01-C2-R02", "link_degraded", [L("NAR01-C2-R02", "CT14", "CX7-2")], { gbps: 200 }),
+  F("NAR01-C2-R02", "wrong_switch", [L("NAR01-C2-R02", "CT06", "Left BF3 P1")], { node: "NAR01-C2-STOR-B", port: "p24" }),
+  F("NAR01-C2-R02", "link_degraded", [L("NAR01-C2-R02", "CT14", "Left OSFP P4")], { gbps: 200 }),
   F("NAR01-C2-R04", "part_replaced", [A("NAR01-C2-R04", "PS3", "PSU-4")]),
   // Ward County
   F("WARD01-C1-R02", "oob_swap", [L("WARD01-C1-R02", "SRV2", "BMC"), L("WARD01-C1-R02", "SRV3", "BMC")]),
@@ -50,7 +50,7 @@ export const FAULTS: Fault[] = [
   F("WARD01-C2-R01", "part_replaced", [A("WARD01-C2-R01", "CT12", "OPT-CX8_3")]),
   F("WARD01-C3-R01", "no_lldp", [A("WARD01-C3-R01", "CT01"), A("WARD01-C3-R01", "CT02"), A("WARD01-C3-R01", "CT03")]),
   F("WARD01-C3-R02", "label_unscanned", [A("WARD01-C3-R02", "MAN"), A("WARD01-C3-R02", "BUS")]),
-  F("WARD01-C3-R02", "cable_swap", [L("WARD01-C3-R02", "CT15", "CX9-2 P1"), L("WARD01-C3-R02", "CT16", "CX9-2 P1")]),
+  F("WARD01-C3-R02", "cable_swap", [L("WARD01-C3-R02", "CT15", "C3_1"), L("WARD01-C3-R02", "CT16", "C3_1")]),
   F("WARD01-C3-R03", "tray_swap", ["CT01", "CT18"]),
   // Madison
   F("MAD01-C1-R01", "whip_wrong_circuit", [L("MAD01-C1-R01", "PS6", "AC IN")], { circuit: "MAD01 RPP-1A", breaker: "CB-12" }),
@@ -59,7 +59,7 @@ export const FAULTS: Fault[] = [
   F("MAD01-C2-R02", "link_down", [L("MAD01-C2-R02", "CT03", "CX8-4")]),
   F("MAD01-C3-R01", "label_unscanned", [A("MAD01-C3-R01", "CC1"), A("MAD01-C3-R01", "CC2"), A("MAD01-C3-R01", "CC3"), A("MAD01-C3-R01", "CC4")]),
   F("MAD01-C3-R01", "tray_swap", ["CT12", "CT13"]),
-  F("MAD01-C3-R01", "link_degraded", [L("MAD01-C3-R01", "CT02", "CX9-2 P2")], { gbps: 800 }),
+  F("MAD01-C3-R01", "link_degraded", [L("MAD01-C3-R01", "CT02", "C3_2")], { gbps: 400 }),
   F("MAD01-C3-R02", "firmware_drift", [A("MAD01-C3-R02", "ST05")], { observed: "NVOS 26.05.0118" }),
 ];
 

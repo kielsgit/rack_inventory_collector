@@ -5,7 +5,8 @@ const UH = 13;
 const SEV_ORDER = ["critical", "major", "minor", "info"];
 const STATUS_LABEL = { verified: "verified", mismatch: "differs from DCIM", missing: "not found", unreachable: "not reachable", label_pending: "label not scanned", down: "down" };
 const STATUS_ICON = { verified: "✓", mismatch: "≠", missing: "✗", unreachable: "?", label_pending: "…", down: "✗" };
-const NET_LABEL = { compute: "Compute fabric", storage: "Storage", inband: "In-band", oob: "Out-of-band (BMC)", nvmgmt: "NVLink management", uplink: "ToR uplink", power: "Power" };
+// Network names as the DGX user guides give them.
+const NET_LABEL = { compute: "computenet", storage: "storagenet", inband: "dgxnet (in-band)", oob: "ipminet (BMC)", nvmgmt: "ipminet (switch mgmt)", uplink: "ToR uplink", power: "Power" };
 const RES_LABEL = { update_dcim: "Update DCIM to match", field_fix: "Mark fixed in the field", acknowledge: "Acknowledge", scan: "Scan the label" };
 const METHOD_LABEL = { redfish: "Redfish (BMC)", nvos: "NVOS (switch trays)", lldp: "LLDP and FDB (switches)", fabric: "Fabric discovery", host: "Host optics (ethtool -m)", power: "Power meters", labels: "Label scans" };
 const METHODS_TABLE = [
