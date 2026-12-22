@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rack-inventory-collector",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // Served at collector.kielanderson.com. Wrangler creates the DNS record and certificate on deploy, because the
+  // kielanderson.com zone is in the same Cloudflare account. The workers.dev address keeps working too.
+  "routes": [{ "pattern": "collector.kielanderson.com", "custom_domain": true }],
+  "workers_dev": true,
+
+  // Workers AI explains a rack's findings, drafts work orders and answers questions. Code computes every fact.
+  "ai": { "binding": "AI" },
+
+  // One Durable Object (SQLite) keeps collection times, resolutions, label scans and work orders.
+  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "Ledger" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }],
+
+  // The UI in ./public is served by the same Worker, so one `npm run deploy` ships everything.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] }
+}

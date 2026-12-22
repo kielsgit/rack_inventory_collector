@@ -1,0 +1,288 @@
+// What each generation of rack holds, as NVIDIA and its partners publish it, laid out U by U.
+// Counts that are published are used as given; the rest (part numbers, exact U positions, firmware strings, the
+// count of NVLink cable cartridges and SOCAMM modules on Vera Rubin) are illustrative, and the UI says so.
+//
+// Sources, per generation (see README):
+// - DGX H100/H200: 8 GPUs, 4 OSFP ports serving 8 single-port ConnectX-7, 2 dual-port QSFP112 cards for storage and
+//   in-band, 32 DIMMs, 1 GbE BMC port, 6 power supplies.
+// - GB200 NVL72: 18 compute trays (2 Grace, 4 Blackwell; 4 single-port ConnectX-7 OSFP, 2 BlueField-3 dual-port QSFP,
+//   BMC and 2 DPU RJ45, 4 E1.S + 1 M.2), 9 NVLink switch trays (2 NVSwitch chips), 2 ToR management switches,
+//   power shelves of 6 x 5.5 kW (33 kW) fed by one whip each, a bus bar, 4 cable cartridges, liquid manifolds.
+// - GB300 NVL72: as GB200, with 4 ConnectX-8 800G OSFP on two mezzanine boards and 1 BlueField-3 B3240 per tray.
+// - Vera Rubin NVL72: 18 trays (2 Vera, 4 Rubin; 2 ConnectX-9 cards with OSFP ports, 1 BlueField-4 with 2 QSFP and
+//   an RJ45, 4 E1.S cache + 1 E1.S boot), 9 switch trays (4 NVSwitch chips), 2 ToR switches, 4 power shelves of
+//   6 x 18.3 kW PSUs (3U each) fed by two whips each.
+
+export type Gen = "H100" | "H200" | "GB200" | "GB300" | "VR";
+export type Builder = "DGX" | "OEM-A" | "OEM-B";
+export type DeviceKind =
+  | "server" | "compute_tray" | "switch_tray" | "power_shelf" | "tor_switch" | "pdu" | "cartridge" | "manifold" | "busbar" | "leak_sensor";
+/** How a device's identity and parts are read: over Redfish, NVOS, the switch's own OS, the PDU, or only from its label. */
+export type Capture = "redfish" | "nvos" | "switch_os" | "pdu" | "label";
+export type PoClass = "compute" | "network" | "facility";
+/** The network a port is cabled to. "power" is an AC input. */
+export type Net = "compute" | "storage" | "inband" | "oob" | "nvmgmt" | "uplink" | "power";
+
+export interface PartSpec { category: string; count: number; part: string }
+
+export interface PortSpec {
+  id: string; // unique within the device, e.g. "CX7-3", "BF3-1 P1", "BMC", "PSU2"
+  net: Net;
+  connector: "OSFP" | "QSFP112" | "RJ45" | "C20" | "IEC 60309";
+  /** Part number of the optic in this port, if it takes one. One optic per port. */
+  optic?: string;
+  /** Link speed in Gb/s, for links that report one. */
+  gbps?: number;
+}
+
+export interface DeviceSpec {
+  key: string; // unique within the rack, e.g. "CT07", "ST03", "PS2", "SRV1"
+  u: number | null; // lowest U, or null for 0U and rear parts (PDUs, cartridges, manifold, bus bar)
+  h: number;
+  name: string;
+  kind: DeviceKind;
+  model: string;
+  capture: Capture;
+  po_class: PoClass;
+  parts: PartSpec[];
+  ports: PortSpec[];
+}
+
+export interface GenSpec {
+  gen: Gen;
+  label: string;
+  rackU: number;
+  nvl: boolean; // an NVL72 rack (one NVLink domain)
+  gpus: number;
+  kw: number; // nominal IT load of a rack, for the power chain
+  cooling: string;
+  /** Firmware the cluster is meant to run, per device kind: the baseline that drift is measured from. */
+  firmware: Partial<Record<DeviceKind, string>>;
+  devices: DeviceSpec[];
+}
+
+const range = (n: number, from = 1) => Array.from({ length: n }, (_, i) => i + from);
+const pad = (n: number) => String(n).padStart(2, "0");
+
+// ---------- shared pieces ----------
+
+function torSwitch(key: string, u: number, n: number): DeviceSpec {
+  return {
+    key, u, h: 1, name: `ToR management switch ${n}`, kind: "tor_switch", model: "SN2201", capture: "switch_os", po_class: "network",
+    parts: [{ category: "PSU", count: 2, part: "PSU-0.4K" }, { category: "Fan", count: 4, part: "FAN-1U" }],
+    ports: [
+      { id: "UPLINK 1", net: "uplink", connector: "QSFP112", optic: "QSFP28-100G-SR4", gbps: 100 },
+      { id: "UPLINK 2", net: "uplink", connector: "QSFP112", optic: "QSFP28-100G-SR4", gbps: 100 },
+      { id: "PSU1", net: "power", connector: "C20" },
+      { id: "PSU2", net: "power", connector: "C20" },
+    ],
+  };
+}
+
+const label = (key: string, name: string, kind: DeviceKind, model: string, u: number | null = null, h = 0): DeviceSpec => ({
+  key, u, h, name, kind, model, capture: "label", po_class: "facility", parts: [], ports: [],
+});
+
+// ---------- HGX H100 / H200: four 8U servers, PSUs cabled to two rack PDUs ----------
+
+function hgxServer(n: number, u: number, gpuPart: string): DeviceSpec {
+  return {
+    key: `SRV${n}`, u, h: 8, name: `8-GPU server ${n}`, kind: "server", model: "DGX-8GPU-8U", capture: "redfish", po_class: "compute",
+    parts: [
+      { category: "GPU", count: 8, part: gpuPart },
+      { category: "CPU", count: 2, part: "XEON-56C" },
+      { category: "DIMM", count: 32, part: "DDR5-64G" },
+      { category: "NIC", count: 8, part: "CX7-1P-400G" },
+      { category: "NIC", count: 2, part: "CX7-2P-QSFP112" },
+      { category: "NVMe", count: 8, part: "U2-3.84T" },
+      { category: "Boot drive", count: 2, part: "M2-1.92T" },
+      { category: "PSU", count: 6, part: "PSU-3.3K" },
+    ],
+    ports: [
+      // 4 twin-port OSFP cages carry the 8 single-port ConnectX-7 links; the fabric sees 8 links.
+      ...range(8).map((i) => ({ id: `CX7-${i}`, net: "compute" as Net, connector: "OSFP" as const, gbps: 400, optic: i % 2 === 1 ? "OSFP-2x400G-SR8" : undefined })),
+      { id: "S1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+      { id: "S2", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+      { id: "M1", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+      { id: "M2", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+      { id: "BMC", net: "oob", connector: "RJ45" },
+      ...range(6).map((i) => ({ id: `PSU${i}`, net: "power" as Net, connector: "C20" as const })),
+    ],
+  };
+}
+
+function hgx(gen: "H100" | "H200"): GenSpec {
+  const gpuPart = gen === "H100" ? "H100-SXM5-80G" : "H200-SXM5-141G";
+  return {
+    gen, label: gen === "H100" ? "HGX H100" : "HGX H200", rackU: 42, nvl: false, gpus: 32, kw: 41, cooling: "Air",
+    firmware: { server: gen === "H100" ? "BMC 24.09.17" : "BMC 25.01.08", tor_switch: "Cumulus 5.9.2", pdu: "PDU 3.4.1" },
+    devices: [
+      hgxServer(1, 3, gpuPart), hgxServer(2, 11, gpuPart), hgxServer(3, 19, gpuPart), hgxServer(4, 27, gpuPart),
+      torSwitch("TOR1", 41, 1),
+      {
+        key: "PDUA", u: null, h: 0, name: "Rack PDU A", kind: "pdu", model: "PDU-3PH-24C19", capture: "pdu", po_class: "facility", parts: [],
+        ports: [{ id: "INPUT", net: "power", connector: "IEC 60309" }, { id: "MGMT", net: "oob", connector: "RJ45" }],
+      },
+      {
+        key: "PDUB", u: null, h: 0, name: "Rack PDU B", kind: "pdu", model: "PDU-3PH-24C19", capture: "pdu", po_class: "facility", parts: [],
+        ports: [{ id: "INPUT", net: "power", connector: "IEC 60309" }, { id: "MGMT", net: "oob", connector: "RJ45" }],
+      },
+    ],
+  };
+}
+
+// ---------- NVL72 racks ----------
+
+interface TrayDef { parts: PartSpec[]; ports: PortSpec[]; model: string }
+
+const GB200_TRAY: TrayDef = {
+  model: "GB200-CT-1U",
+  parts: [
+    { category: "CPU", count: 2, part: "GRACE-72C" },
+    { category: "GPU", count: 4, part: "B200-186G" },
+    { category: "NIC", count: 4, part: "CX7-1P-OSFP" },
+    { category: "DPU", count: 2, part: "BF3-2P-QSFP112" },
+    { category: "NVMe", count: 4, part: "E1S-3.84T" },
+    { category: "Boot drive", count: 1, part: "M2-1.92T" },
+  ],
+  ports: [
+    ...range(4).map((i) => ({ id: `CX7-${i}`, net: "compute" as Net, connector: "OSFP" as const, optic: "OSFP-400G-SR4", gbps: 400 })),
+    { id: "BF3-1 P1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BF3-1 P2", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BF3-2 P1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BF3-2 P2", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BMC", net: "oob", connector: "RJ45" },
+    { id: "BF3-1 BMC", net: "oob", connector: "RJ45" },
+    { id: "BF3-2 BMC", net: "oob", connector: "RJ45" },
+  ],
+};
+
+const GB300_TRAY: TrayDef = {
+  model: "GB300-CT-1U",
+  parts: [
+    { category: "CPU", count: 2, part: "GRACE-72C" },
+    { category: "GPU", count: 4, part: "B300-288G" },
+    { category: "NIC", count: 4, part: "CX8-800G" },
+    { category: "DPU", count: 1, part: "BF3-B3240" },
+    { category: "NVMe", count: 4, part: "E1S-3.84T" },
+    { category: "Boot drive", count: 1, part: "M2-1.92T" },
+  ],
+  ports: [
+    ...range(4).map((i) => ({ id: `CX8-${i}`, net: "compute" as Net, connector: "OSFP" as const, optic: "OSFP-800G-2xDR4", gbps: 800 })),
+    { id: "BF3 P1", net: "inband", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BF3 P2", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BMC", net: "oob", connector: "RJ45" },
+    { id: "BF3 BMC", net: "oob", connector: "RJ45" },
+  ],
+};
+
+const VR_TRAY: TrayDef = {
+  model: "VR200-CT-1U",
+  parts: [
+    { category: "CPU", count: 2, part: "VERA-88C" },
+    { category: "GPU", count: 4, part: "RUBIN-288G" },
+    { category: "SOCAMM", count: 8, part: "SOCAMM-LPDDR5X" },
+    { category: "NIC", count: 2, part: "CX9-2P-OSFP" },
+    { category: "DPU", count: 1, part: "BF4-2P-QSFP" },
+    { category: "NVMe", count: 4, part: "E1S-7.68T" },
+    { category: "Boot drive", count: 1, part: "E1S-1.92T" },
+  ],
+  ports: [
+    ...range(4).map((i) => ({ id: `CX9-${Math.ceil(i / 2)} P${((i - 1) % 2) + 1}`, net: "compute" as Net, connector: "OSFP" as const, optic: "OSFP-1.6T-DR8", gbps: 1600 })),
+    { id: "BF4 P1", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BF4 P2", net: "storage", connector: "QSFP112", optic: "QSFP112-400G-SR4", gbps: 400 },
+    { id: "BMC", net: "oob", connector: "RJ45" },
+    { id: "BF4 BMC", net: "oob", connector: "RJ45" },
+  ],
+};
+
+function switchTray(n: number, u: number, asics: number, model: string): DeviceSpec {
+  return {
+    key: `ST${pad(n)}`, u, h: 1, name: `NVLink switch tray ${n}`, kind: "switch_tray", model, capture: "nvos", po_class: "network",
+    parts: [{ category: "NVSwitch", count: asics, part: asics === 4 ? "NVSWITCH-6" : "NVSWITCH-5" }],
+    ports: [
+      { id: "BMC", net: "oob", connector: "RJ45" },
+      { id: "MGMT1", net: "nvmgmt", connector: "RJ45" },
+      { id: "MGMT2", net: "nvmgmt", connector: "RJ45" },
+    ],
+  };
+}
+
+function shelf(n: number, u: number, h: number, psus: number, psuPart: string, inputs: number): DeviceSpec {
+  return {
+    key: `PS${n}`, u, h, name: `Power shelf ${n}`, kind: "power_shelf", model: psuPart.endsWith("18.3K") ? "PWR-SHELF-110K" : "PWR-SHELF-33K",
+    capture: "redfish", po_class: "facility",
+    parts: [{ category: "PSU", count: psus, part: psuPart }],
+    ports: [
+      ...range(inputs).map((i) => ({ id: inputs === 1 ? "AC IN" : `AC IN ${i}`, net: "power" as Net, connector: "IEC 60309" as const })),
+      { id: "MGMT", net: "oob", connector: "RJ45" },
+    ],
+  };
+}
+
+function tray(n: number, u: number, def: TrayDef): DeviceSpec {
+  return {
+    key: `CT${pad(n)}`, u, h: 1, name: `Compute tray ${n}`, kind: "compute_tray", model: def.model, capture: "redfish", po_class: "compute",
+    parts: def.parts, ports: def.ports,
+  };
+}
+
+/** GB200 and GB300 racks: 48U, 2 ToR, 4 shelves, 10 trays, 9 switch trays, 8 trays, 4 shelves (top to bottom). */
+function gbRack(gen: "GB200" | "GB300"): GenSpec {
+  const def = gen === "GB200" ? GB200_TRAY : GB300_TRAY;
+  const devices: DeviceSpec[] = [torSwitch("TOR1", 48, 1), torSwitch("TOR2", 47, 2)];
+  for (let i = 1; i <= 4; i++) devices.push(shelf(i, 47 - i, 1, 6, "PSU-5.5K", 1)); // U46..U43
+  for (let i = 1; i <= 10; i++) devices.push(tray(i, 43 - i, def)); // U42..U33
+  for (let i = 1; i <= 9; i++) devices.push(switchTray(i, 33 - i, 2, gen === "GB200" ? "NVL5-ST-1U" : "NVL5-ST-1U-B")); // U32..U24
+  for (let i = 11; i <= 18; i++) devices.push(tray(i, 34 - i, def)); // U23..U16
+  for (let i = 5; i <= 8; i++) devices.push(shelf(i, 20 - i, 1, 6, "PSU-5.5K", 1)); // U15..U12
+  devices.push(...rearParts(4));
+  return {
+    gen, label: gen === "GB200" ? "GB200 NVL72" : "GB300 NVL72", rackU: 48, nvl: true, gpus: 72, kw: gen === "GB200" ? 120 : 135,
+    cooling: "Liquid (compute and switch trays), air (shelves, ToR)",
+    firmware: {
+      compute_tray: gen === "GB200" ? "BMC 25.06.2" : "BMC 26.04.1",
+      switch_tray: gen === "GB200" ? "NVOS 25.02.4282" : "NVOS 25.06.1104",
+      power_shelf: "PSHELF 2.3.0", tor_switch: "Cumulus 5.11.1",
+    },
+    devices,
+  };
+}
+
+/** Vera Rubin NVL72: 48U, 2 ToR, 2 shelves (3U), 10 trays, 9 switch trays, 8 trays, 2 shelves. */
+function vrRack(): GenSpec {
+  const devices: DeviceSpec[] = [torSwitch("TOR1", 48, 1), torSwitch("TOR2", 47, 2)];
+  devices.push(shelf(1, 44, 3, 6, "PSU-18.3K", 2), shelf(2, 41, 3, 6, "PSU-18.3K", 2)); // U44-46, U41-43
+  for (let i = 1; i <= 10; i++) devices.push(tray(i, 41 - i, VR_TRAY)); // U40..U31
+  for (let i = 1; i <= 9; i++) devices.push(switchTray(i, 31 - i, 4, "NVL6-ST-1U")); // U30..U22
+  for (let i = 11; i <= 18; i++) devices.push(tray(i, 32 - i, VR_TRAY)); // U21..U14
+  devices.push(shelf(3, 11, 3, 6, "PSU-18.3K", 2), shelf(4, 8, 3, 6, "PSU-18.3K", 2)); // U11-13, U8-10
+  devices.push(...rearParts(4));
+  return {
+    gen: "VR", label: "Vera Rubin NVL72", rackU: 48, nvl: true, gpus: 72, kw: 190,
+    cooling: "Liquid (compute and switch trays), air (shelves, ToR)",
+    firmware: { compute_tray: "BMC 26.09.3", switch_tray: "NVOS 26.08.0210", power_shelf: "PSHELF 3.1.2", tor_switch: "Cumulus 5.14.0" },
+    devices,
+  };
+}
+
+/** Parts at the back of an NVL72 rack that have no management controller, except the cartridges' EEPROM and leak sensors. */
+function rearParts(cartridges: number): DeviceSpec[] {
+  return [
+    ...range(cartridges).map((i) => ({ ...label(`CC${i}`, `NVLink cable cartridge ${i}`, "cartridge", "NVL-CARTRIDGE"), capture: "nvos" as Capture, po_class: "network" as PoClass })),
+    label("MAN", "Liquid manifold", "manifold", "RACK-MANIFOLD"),
+    label("BUS", "DC bus bar", "busbar", "BUSBAR-1400A"),
+    { ...label("LK1", "Leak sensor (drip pan)", "leak_sensor", "LEAK-ROPE"), capture: "redfish" as Capture },
+  ];
+}
+
+export const GENS: Record<Gen, GenSpec> = { H100: hgx("H100"), H200: hgx("H200"), GB200: gbRack("GB200"), GB300: gbRack("GB300"), VR: vrRack() };
+
+/** Which generations' counts or parts NVIDIA does not publish, so the UI can say what is illustrative. */
+export const ILLUSTRATIVE: Record<Gen, string> = {
+  H100: "Part numbers, U positions and firmware strings are illustrative.",
+  H200: "Part numbers, U positions and firmware strings are illustrative.",
+  GB200: "Eight power shelves as in OEM 8-shelf builds; part numbers, U positions and firmware strings are illustrative.",
+  GB300: "Eight power shelves as in OEM 8-shelf builds; part numbers, U positions and firmware strings are illustrative.",
+  VR: "Cable cartridge and SOCAMM counts, ConnectX-9 port layout, part numbers, U positions and firmware strings are illustrative.",
+};

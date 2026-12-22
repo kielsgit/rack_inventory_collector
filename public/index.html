@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rack inventory collector · GPU racks against the DCIM</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Rack inventory collector</h1>
+      <p>Collects inventory, cabling and power from GPU racks and checks every serial, cable and circuit against the DCIM</p>
+    </div>
+    <span class="badge" title="All racks, serials, cables and findings are generated mock data, not any operator's records">Mock data</span>
+    <div class="top-actions">
+      <button id="tour-btn" type="button" class="tour-btn">Start here</button>
+      <button id="reset-btn" type="button" class="ghost small" title="Clear every collection, resolution, scan and work order anyone has made, and go back to the starting data">Reset demo</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" id="tab-fleet" aria-selected="true" aria-controls="view-fleet">Fleet</button>
+    <button role="tab" id="tab-racks" aria-selected="false" aria-controls="view-racks">Racks</button>
+    <button role="tab" id="tab-findings" aria-selected="false" aria-controls="view-findings">Findings</button>
+    <button role="tab" id="tab-ask" aria-selected="false" aria-controls="view-ask">Ask</button>
+  </nav>
+
+  <div id="tour-banner" class="tour-banner" hidden>
+    <span>New here? A short guided tour shows a collection finding swapped trays, crossed cables and a whip on the wrong circuit, and how each gets resolved.</span>
+    <button type="button" class="small" id="tour-banner-go">Take the tour</button>
+    <button type="button" class="linklike" id="tour-banner-close">Dismiss</button>
+  </div>
+
+  <main>
+    <section id="view-fleet" role="tabpanel" aria-labelledby="tab-fleet">
+      <div id="fleet-tiles" class="tiles"></div>
+      <div id="site-cards"></div>
+      <div class="card" id="methods-card">
+        <div class="card-head"><h2>How a rack is collected</h2><span class="hint">With BMC and NVOS credentials and access to the management network</span></div>
+        <div class="scroll"><table class="methods"><thead><tr><th>Method</th><th>Reaches</th><th>Returns</th><th>Here, from mock data</th></tr></thead><tbody id="methods"></tbody></table></div>
+        <p class="hint" style="margin-top:8px">Each collection compares what it sees with the DCIM: serials and slots, firmware against the cluster baseline, every network cable's far end and speed, and every power input's circuit and load. Anything that differs becomes a finding with the evidence and a fix.</p>
+      </div>
+    </section>
+
+    <section id="view-racks" role="tabpanel" aria-labelledby="tab-racks" hidden>
+      <div class="site-pick" id="site-pick" role="group" aria-label="Site"></div>
+      <div class="site-pick cl-pick" id="cluster-pick" role="group" aria-label="Cluster"></div>
+      <div id="site-facts" class="hint facts"></div>
+      <div class="racks-layout">
+        <div class="leftcol">
+          <div class="card">
+            <div class="card-head"><h2>Racks in this cluster</h2><button type="button" class="secondary small" id="collect-cluster">Collect cluster</button></div>
+            <div id="wall" class="wall"></div>
+            <div class="legend" id="wall-legend"></div>
+          </div>
+        </div>
+        <div class="card" id="detail"></div>
+      </div>
+    </section>
+
+    <section id="view-findings" role="tabpanel" aria-labelledby="tab-findings" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Findings</h2>
+          <span id="f-count" class="chip"></span>
+          <a id="f-csv" class="small button-link" href="/api/findings.csv">Download (CSV)</a>
+        </div>
+        <div class="filters" id="f-filters"></div>
+        <div id="f-list"></div>
+      </div>
+    </section>
+
+    <section id="view-ask" role="tabpanel" aria-labelledby="tab-ask" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Ask the inventory</h2><span class="hint">Workers AI picks one of five queries; code runs it, and the answer is checked against the result</span></div>
+        <form id="ask-form" class="scanrow" autocomplete="off">
+          <label for="ask-input" class="sr-only">Question</label>
+          <input id="ask-input" type="text" maxlength="400" placeholder="Which links are down in Madison?" />
+          <button type="submit">Ask</button>
+        </form>
+        <div class="demo-actions" id="ask-examples"></div>
+        <div id="ask-log" class="ask-log" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Prototype on generated mock data. Racks, serials, cabling, circuits and faults are invented; layouts, part numbers and firmware strings are illustrative, not vendor specifications. Raw output is shaped like Redfish, NVOS, LLDP, ibnetdiscover and ethtool output, not captured from hardware. Site descriptions are as supplied and not verified here. Independent prototype, not affiliated with any operator or vendor.</p>
+  </footer>
+  <div id="tip" class="tip" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">Reset the demo?</h2>
+    <p>This clears every collection, resolution, label scan and work order that anyone has made, for everyone using the demo. Every seeded fault comes back, as the overnight collection found it.</p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" id="reset-cancel">Cancel</button>
+      <button type="button" id="reset-confirm">Reset to defaults</button>
+    </div>
+  </dialog>
+
+  <dialog id="wo-dialog" aria-labelledby="wo-title">
+    <div class="card-head"><h2 id="wo-title">Work order</h2><span id="wo-source" class="chip"></span></div>
+    <pre id="wo-text" class="wo"></pre>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" id="wo-copy">Copy</button>
+      <button type="button" id="wo-close">Close</button>
+    </div>
+  </dialog>
+
+  <aside id="tour" class="tour" aria-labelledby="tour-title" hidden>
+    <div class="tour-head">
+      <span class="tour-step" id="tour-step"></span>
+      <button type="button" class="tour-x" id="tour-close" aria-label="Close the tour">×</button>
+    </div>
+    <h2 id="tour-title"></h2>
+    <div id="tour-body" class="tour-body"></div>
+    <div class="tour-nav">
+      <button type="button" class="secondary small" id="tour-back">Back</button>
+      <button type="button" class="small" id="tour-next">Next</button>
+    </div>
+  </aside>
+  <script src="app.js"></script>
+</body>
+</html>
