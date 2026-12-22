@@ -63,7 +63,7 @@ describe("API", () => {
     const t = await (await get("/api/assets.csv?rack=NAR01-C3-R01")).text();
     expect(t.split("\r\n")[0]).toMatch(/^rack,u,device/);
     expect(t.split("\r\n").length).toBeGreaterThan(300);
-    expect(await (await get("/api/links.csv?cluster=NAR01-C3")).text()).toMatch(/NAR01-C3-LEAF/);
+    expect(await (await get("/api/links.csv?cluster=NAR01-C3")).text()).toMatch(/NAR01-C3-A-LEAF1/);
     expect(await (await get("/api/findings.csv?site=NAR01")).text()).toMatch(/^rack,u,severity/);
   });
 });

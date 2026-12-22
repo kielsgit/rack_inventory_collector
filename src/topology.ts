@@ -59,7 +59,11 @@ export function linksForRack(rack: RackDef): Link[] {
     const globalNode = rack.index * perRack + i + 1;
     let rail = 0, s = 0, m = 0;
     for (const p of d.ports) {
-      if (p.net === "compute") out.push(mk(d, p.id, "compute", `${rack.cluster}-LEAF${++rail}`, `p${globalNode}`, null));
+      // Rail-optimized: rail n of every tray to leaf n. Where the fabric has two planes (Vera Rubin), each plane has its own leaves.
+      if (p.net === "compute") {
+        ++rail;
+        out.push(mk(d, p.id, "compute", p.plane ? `${rack.cluster}-${p.plane}-LEAF${p.rail}` : `${rack.cluster}-LEAF${rail}`, `p${globalNode}`, null));
+      }
       if (p.net === "storage") out.push(mk(d, p.id, "storage", `${rack.cluster}-STOR-${s++ % 2 ? "B" : "A"}`, `p${globalNode}`, null));
       if (p.net === "inband") out.push(mk(d, p.id, "inband", `${rack.cluster}-INB-${m++ % 2 ? "B" : "A"}`, `p${globalNode}`, null));
     }

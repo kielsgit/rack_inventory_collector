@@ -46,7 +46,8 @@ describe("the mock fleet", () => {
     const n = (cat: string) => ct.filter((a) => a.category === cat).length;
     expect(n("CPU")).toBe(2);
     expect(n("GPU")).toBe(4);
-    expect(n("Transceiver")).toBe(10); // 8 ConnectX-9 interfaces and 2 BlueField-4 ports
+    expect(n("Transceiver")).toBe(6); // 4 twin-port OSFP (one per ConnectX-9 module) and 2 BlueField-4 ports
+    expect(n("SOCAMM")).toBe(16);
     expect(ct.find((a) => a.category === "Transceiver")!.port).toBe("C1_1");
   });
 
@@ -70,7 +71,8 @@ describe("the mock fleet", () => {
       expect(new Set(far).size, r.key).toBe(far.length);
     }
     const vr = linksForRack(rackByKey("NAR01-C3-R02")!).filter((l) => l.net === "compute");
-    expect(vr.every((l) => /NAR01-C3-LEAF\d$/.test(l.b_node))).toBe(true);
+    expect(vr.every((l) => /^NAR01-C3-[AB]-LEAF[1-4]$/.test(l.b_node))).toBe(true);
+    expect(vr.filter((l) => l.a_device === "NAR01-C3-R02/CT01")).toHaveLength(8);
   });
 });
 

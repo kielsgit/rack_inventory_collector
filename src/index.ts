@@ -227,7 +227,7 @@ export default {
       if (!r) return fail(404, "No such rack.");
       const s = stateOf(r.key, snap);
       return json({
-        ok: true, rack: { ...rackSummary(r, snap), rackU: r.spec.rackU, kw: r.spec.kw, gpus: r.spec.gpus, nvl: r.spec.nvl, cooling: r.spec.cooling, deployed: clusterById(r.cluster)!.deployed, illustrative: ILLUSTRATIVE[r.gen] },
+        ok: true, rack: { ...rackSummary(r, snap), rackU: r.spec.rackU, kw: r.spec.kw, gpus: r.spec.gpus, nvl: r.spec.nvl, cooling: r.spec.cooling, deployed: clusterById(r.cluster)!.deployed, illustrative: ILLUSTRATIVE[r.gen], software: r.spec.software },
         assets: assetsForRack(r).map((a) => assetView(s, a)), links: linkView(s, r), nvlink: s.nvlink, findings: s.findings,
         extra_neighbors: s.extraNeighbors, work_orders: ledger ? await ledger.workOrders(r.key) : [],
       });

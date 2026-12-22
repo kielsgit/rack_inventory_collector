@@ -113,6 +113,8 @@ export function rawOutput(state: RackState, method: Method, deviceKey?: string):
   }
 
   if (method === "host") {
+    const sw = rack.spec.software;
+    const swLine = `Target software: DGX OS ${sw.dgx_os} (BaseOS ${sw.base_os}), Ubuntu ${sw.ubuntu}, kernel ${sw.kernel}, GPU driver ${sw.gpu_driver}, DOCA-OFED ${sw.doca_ofed}, firmware release ${sw.firmware_release}\n\n`;
     const optics = assets.filter((a) => a.category === "Transceiver" && pick(a) && a.capture === "host").slice(0, deviceKey ? 40 : 8);
     const blocks = optics.map((x) => {
       const o = obs(x.id);
@@ -124,7 +126,7 @@ export function rawOutput(state: RackState, method: Method, deviceKey?: string):
         ["Vendor name", ":", "NVIDIA"], ["Vendor PN", ":", x.model], ["Vendor SN", ":", o.serial ?? ""],
       ]);
     });
-    return head + (blocks.join("\n\n") || "No host-side optics here.") + (!deviceKey && optics.length === 8 ? "\n\n… pick a device to see all its optics" : "");
+    return head + swLine + (blocks.join("\n\n") || "No host-side optics here.") + (!deviceKey && optics.length === 8 ? "\n\n… pick a device to see all its optics" : "");
   }
 
   if (method === "power") {

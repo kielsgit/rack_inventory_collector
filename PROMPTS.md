@@ -54,3 +54,18 @@ Choices made without being asked, all easy to change: the deployment dates are k
 The guides give no U positions, ToR model, part numbers, optic types, ConnectX-9 speed, or SOCAMM and cable cartridge counts, so those stay illustrative. The software, safety, control, reboot and health-check pages had nothing that changes the elevations.
 
 27 unit and API tests (one new, checking the port roles, shelf counts and H100 port names against the guides) and the full headless browser run passed.
+
+## 3. A research summary of Vera Rubin NVL72 standards
+
+Kiel attached a research summary, without a typed prompt: guides to take standards from (the DGX Vera Rubin user guide, Supermicro's datasheet, NVIDIA's Vera Rubin NVL72 AI factory reference architecture, the ConnectX-9 datasheet, Lenovo's product guide LP2527, the DGX OS 8 release notes), and figures to put into the data model: rack stack order, ToR model and part number, ConnectX-9 layout and speeds, SOCAMM counts, cable cartridges, bus bar, and a December 2026 software baseline.
+
+**Result:** Each figure was checked against its source before use. Confirmed and applied:
+
+- Stack order (Supermicro datasheet), which the layout already matched.
+- 4 ConnectX-9 modules of 2 SuperNICs, one OSFP cage each, 8 x 800GbE per tray on two planes (reference architecture). Each tray now has 4 twin-port optics instead of 8, and the compute fabric has two planes of four leaves.
+- 16 x 96 GB SOCAMM per tray (reference architecture; the summary's 288 per rack), was 8.
+- B4240V BlueField-4, NVIDIA part numbers for the ConnectX-9 bay and BlueField-4, MSN2201-CSMRC ToRs, 4 cable cartridges, a 5000 A bus bar, 7.68 TB and 1.92 TB E1.S drives (Lenovo LP2527).
+- SN2201 ToRs run from the DC bus bar, so they no longer have AC cords; up to 227 kW per rack, was 190 (reference architecture).
+- The DGX OS 8.1.1 / BaseOS 10.1 baseline, with firmware release 1.0 for Vera Rubin, 2.1 for GB200 and GB300, and 26.11.2 for H100 and H200 (release notes). Each rack shows it, and the host raw output starts with it.
+
+Not applied: the summary's description of the BlueField-4 as liquid-cooled and its SuperPOD sizing (8 racks per about 2 MW unit, up to 128 racks) were not found in the sources; NVIDIA's reference architecture sizes a scalable unit as 3 racks and Supermicro's as 16. Scale-out switch models are outside the rack and were left out. The summary's kernel is one of two ARM64 kernels the release notes list without saying which system uses which.

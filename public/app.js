@@ -183,6 +183,9 @@ function drawDetail() {
       ${c.label_pending ? `<span class="chip">${c.label_pending} label${c.label_pending === 1 ? "" : "s"} to scan</span>` : ""}
       <a class="button-link small" style="margin-left:0" href="/api/assets.csv?rack=${r.key}">Assets (CSV)</a><a class="button-link small" style="margin-left:0" href="/api/links.csv?rack=${r.key}">Cabling (CSV)</a>
     </div>
+    <details class="swbase"><summary>Target software and firmware: DGX OS ${esc(r.software.dgx_os)}, firmware release ${esc(r.software.firmware_release)}</summary>
+      <div class="kv">${[["DGX OS / BaseOS", `${r.software.dgx_os} / ${r.software.base_os}`], ["Ubuntu", r.software.ubuntu], ["Kernel", r.software.kernel], ["GPU driver", r.software.gpu_driver], ["CUDA", r.software.cuda], ["DOCA-OFED", r.software.doca_ofed], ["NCCL", r.software.nccl], ["DCGM", r.software.dcgm], ["NVSM", r.software.nvsm], ["Firmware release", r.software.firmware_release]].map(([k, v]) => `<span>${esc(k)}</span><span class="mono">${esc(v)}</span>`).join("")}</div>
+      <p class="hint">From NVIDIA's DGX OS 8.1.1 release notes (Dec 3, 2026), applied as one recipe through Mission Control or Base Command Manager. A collection compares device firmware with the cluster baseline; host software versions are not collected in this prototype.</p></details>
     <div class="explain" id="explain"><div class="row"><b>What the collection found</b><span class="chip" id="explain-src">${ex ? (ex.source === "llm" ? "Workers AI, every number and name checked" : "Written in code") : "…"}</span></div><p id="explain-text">${ex ? esc(ex.text) : "Writing the note…"}</p></div>
     <div class="rtabs" role="tablist" aria-label="Rack views">${tabs.map(([k, l, n]) => `<button type="button" role="tab" data-rtab="${k}" aria-selected="${S.rtab === k}">${l}${n ? `<span class="count">${n}</span>` : ""}</button>`).join("")}</div>
     <div id="rbody"></div>`;
