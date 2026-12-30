@@ -2,7 +2,7 @@
 
 Collects what is really in GPU racks (every serial, every cable's far end, every power input's circuit) and checks it against the DCIM, on **mock data**. It answers the question an asset and operations team asks after every install, RMA and move: *does the DCIM still match the racks, and if not, what exactly is different and who has to fix it?*
 
-**Live demo: [collector.kielanderson.com](https://collector.kielanderson.com)** (once deployed). Press **Start here** for a guided tour.
+**Live demo: [collector.kielanderson.com](https://collector.kielanderson.com)**. Press **Start here** for a guided tour.
 
 ![Fleet view: coverage tiles, clusters per site, collection methods](docs/fleet.png)
 
@@ -12,7 +12,7 @@ Built on Cloudflare Workers with Workers AI, the same way as [cf_ai_breakfix_rma
 
 ## The fleet
 
-Nine clusters at three sites, deployed over the last 2.5 years, 35 racks and 16,571 assets:
+Nine clusters at three sites, deployed over the last 2.5 years, 35 racks and 17,971 assets:
 
 | Site | Cluster | Generation | Built by | Racks | Last rack in service |
 |---|---|---|---|---|---|
